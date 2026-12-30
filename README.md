@@ -102,6 +102,7 @@ URLs and evidence before using discovered contact details for outreach.
 
 ## ENVIRONMENT SETTINGS
 
+- Run `cd radio-agent` on your terminal.
 - Run `cp .env.example .env && cp backend/.env.example backend/.env && cp frontend/.env.example frontend/.env`
   in project root.
 - Paste in your respective API KEYS and settings for the external APIS.
@@ -112,4 +113,6 @@ URLs and evidence before using discovered contact details for outreach.
 2. To check the logs -> `docker compose ps`
 3. To view all the service logs -> `docker compose logs -f`
 
-### Best of luck for finding radio music leads and your music journey
+That's all, go to `http://localhost:3000` on your browser.
+
+### Best of luck for finding radio music leads and your music journey!
