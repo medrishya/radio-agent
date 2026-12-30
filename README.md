@@ -55,7 +55,9 @@ monitor delivery analytics.
 > Keep the versions in the project's dependency files as the source of
 > truth. This README intentionally does not pin package versions.
 
-## 7. Resend email setup
+### 7. External API setup
+
+### Resend email setup
 
 To use test emails and live campaigns:
 
@@ -79,8 +81,6 @@ launch a campaign. Live campaign approval and live launch are separate
 actions; launching a live campaign queues real messages for the approved
 recipients.
 
-## 8. External API setup
-
 ### OpenRouter
 
 - Create an API key.
@@ -100,10 +100,16 @@ Research quality and API usage depend on the selected model, Tavily
 plan, source website quality, and the research prompts. Review source
 URLs and evidence before using discovered contact details for outreach.
 
-Copy each .env.example file into .env and paste in your respective API KEYS and settings for the external APIS.
+## ENVIRONMENT SETTINGS
+
+- Run `cp .env.example .env && cp backend/.env.example backend/.env && cp frontend/.env.example frontend/.env`
+  in project root.
+- Paste in your respective API KEYS and settings for the external APIS.
 
 ## 9. Run the application locally using docker
 
 1. To run the project now -> `docker compose up --build -d`
 2. To check the logs -> `docker compose ps`
 3. To view all the service logs -> `docker compose logs -f`
+
+### Best of luck for finding radio music leads and your music journey
