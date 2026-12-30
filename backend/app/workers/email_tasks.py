@@ -42,8 +42,8 @@ def append_unsubscribe_link(
     return (
         f"{message.rstrip()}"
         "\n\n"
-        "To stop receiving these emails, unsubscribe here:\n"
-        f"{unsubscribe_url}"
+        # "To stop receiving these emails, unsubscribe here:\n"
+        # f"{unsubscribe_url}"
     )
 
 

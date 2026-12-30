@@ -327,8 +327,8 @@ def send_test_email(
 
         message = (
             f"{rendered['message'].rstrip()}\n\n"
-            "To stop receiving these emails, unsubscribe here:\n"
-            f"{unsubscribe_url}"
+            # "To stop receiving these emails, unsubscribe here:\n"
+            # f"{unsubscribe_url}"
         )
 
         result = EmailProviderService.send_email(
