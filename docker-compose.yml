@@ -1,0 +1,213 @@
+services:
+  # ==========================================
+  # PostgreSQL
+  # ==========================================
+  postgres:
+    image: postgres:17
+    container_name: radio_postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-radio_user}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in root .env}
+      POSTGRES_DB: ${POSTGRES_DB:-radio_research}
+    ports:
+      - '5434:5432'
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - pg_isready -U "$$POSTGRES_USER" -d "$$POSTGRES_DB"
+      interval: 5s
+      timeout: 5s
+      retries: 5
+    networks:
+      - leads_network
+
+  # ==========================================
+  # Redis
+  # ==========================================
+  redis:
+    image: redis:7-alpine
+    container_name: radio_redis
+    restart: unless-stopped
+    ports:
+      - '6381:6379'
+    volumes:
+      - redis_data:/data
+    command: redis-server --appendonly yes
+    healthcheck:
+      test: ['CMD', 'redis-cli', 'ping']
+      interval: 5s
+      timeout: 3s
+      retries: 5
+    networks:
+      - leads_network
+
+  # ==========================================
+  # Database migrations
+  # ==========================================
+  migrate:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: radio_migrate
+    restart: 'no'
+    env_file:
+      - ./backend/.env
+    environment:
+      APP_ENV: production
+      DEBUG: 'false'
+      DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-radio_user}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-radio_research}
+      REDIS_URL: redis://redis:6379/0
+    command: ['alembic', 'upgrade', 'head']
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks:
+      - leads_network
+
+  # ==========================================
+  # FastAPI backend
+  # ==========================================
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: radio_backend
+    restart: unless-stopped
+    env_file:
+      - ./backend/.env
+    environment:
+      APP_ENV: production
+      DEBUG: 'false'
+      DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-radio_user}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-radio_research}
+      REDIS_URL: redis://redis:6379/0
+    ports:
+      - '8000:8000'
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=5)"
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+    networks:
+      - leads_network
+
+  # ==========================================
+  # Celery worker
+  # ==========================================
+  celery:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: radio_celery
+    restart: unless-stopped
+    env_file:
+      - ./backend/.env
+    environment:
+      APP_ENV: production
+      DEBUG: 'false'
+      DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-radio_user}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-radio_research}
+      REDIS_URL: redis://redis:6379/0
+    command:
+      - celery
+      - -A
+      - app.workers.celery_app.celery_app
+      - worker
+      - --loglevel=info
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      redis:
+        condition: service_healthy
+    networks:
+      - leads_network
+
+  # ==========================================
+  # Celery Beat scheduler
+  # ==========================================
+  celery-beat:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: radio_celery_beat
+    restart: unless-stopped
+    env_file:
+      - ./backend/.env
+    environment:
+      APP_ENV: production
+      DEBUG: 'false'
+      DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-radio_user}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-radio_research}
+      REDIS_URL: redis://redis:6379/0
+    command:
+      - celery
+      - -A
+      - app.workers.celery_app.celery_app
+      - beat
+      - --loglevel=info
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      redis:
+        condition: service_healthy
+    volumes:
+      - celery_beat_data:/app/celerybeat-data
+    networks:
+      - leads_network
+
+  # ==========================================
+  # Next.js frontend
+  # ==========================================
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+      args:
+        NEXT_PUBLIC_API_BASE_URL: ${NEXT_PUBLIC_API_BASE_URL:-http://localhost:8000}
+    container_name: radio_frontend
+    restart: unless-stopped
+    ports:
+      - '3000:3000'
+    environment:
+      NODE_ENV: production
+      NEXT_TELEMETRY_DISABLED: '1'
+    depends_on:
+      backend:
+        condition: service_healthy
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - "fetch('http://127.0.0.1:3000').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+    networks:
+      - leads_network
+
+# ==========================================
+# Persistent volumes
+# ==========================================
+volumes:
+  postgres_data:
+  redis_data:
+  celery_beat_data:
+
+# ==========================================
+# Internal Docker network
+# ==========================================
+networks:
+  leads_network:
+    driver: bridge
